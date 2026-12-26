@@ -8,6 +8,7 @@
   const OUT = 'cubic-bezier(.22,1,.36,1)';
   const MOVE = 'cubic-bezier(.65,0,.35,1)';
   const GAME = { og: 'the original Oblivion', rem: 'Oblivion Remastered' };
+  const GO = { og: 'Convert to Remastered', rem: 'Convert to original' };      // by the game the save is from
   const STORE = { xbox: 'Game Pass', steam: 'Steam' };
   const other = g => (g === 'og' ? 'rem' : 'og');
   const norm = n => n.trim().toLowerCase();
@@ -39,7 +40,6 @@
   const state = { group: { og: null, rem: null }, sel: null, busy: false, loaded: false, status: null,
     error: null, swapping: 0 };
   const lists = { og: $('#list-og'), rem: $('#list-rem') };
-  const panels = { og: $('.panel[data-game="og"]'), rem: $('.panel[data-game="rem"]') };
   const go = $('#go');
   const sig = list => list.map(g => g.key + '=' + g.saves.map(s => s.id + '@' + s.saved_at).join(',')).join('|');
   // more than one Remastered save folder (Steam and Game Pass, or two Game Pass profiles): say which is which
@@ -124,6 +124,7 @@
       .finished.then(() => old.remove());
     s.animate([{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 380, easing: OUT });
   }
+  const goIdle = () => goText(state.sel ? GO[state.sel.game] : 'Convert');
   const goText = (t, animate = true) => roll($('#go-l'), t, animate);
 
   // ------------------------------------------------------------ a short message at the bottom
@@ -148,10 +149,10 @@
     b.className = 'row';
     b.setAttribute('role', 'option');
     b.setAttribute('aria-selected', String(!!(state.sel && state.sel.save === s)));
+    if (state.sel && state.sel.save === s) b.classList.add('sel');
     const u = pics.get(pkey(s)), w = when(s.saved_at);
     b.innerHTML = `<div class="thumb"><img alt=""${u ? ` class="in" src="${u}"` : ''}></div>
-      <div><div class="t">${esc(s.location || 'Cyrodiil')}</div><div class="m">${esc(s.title)}<span class="m-lv">, level ${s.level}</span><span class="m-when">${w ? ', ' + w : ''}</span></div></div>
-      <div class="when">${w}</div>`;
+      <div><div class="t">${esc(s.location || 'Cyrodiil')}</div><div class="m">${esc(s.title)}${w ? ', ' + w : ''}</div></div>`;
     b._save = s;
     b._game = game;
     s.el = b;
@@ -160,7 +161,10 @@
   }
   function emptyText(game) {
     const st = state.status;
-    if (state.error && !state.loaded) return ["Your saves couldn't be read", state.error];
+    if (state.error && !state.loaded) {
+      const [a, ...b] = state.error.split('. ');           // the first sentence says what, the rest what to do
+      return [b.length ? a : state.error, b.join('. ')];
+    }
     if (!state.loaded) return ['Looking for saves…', ''];
     if (game === 'og') {
       return st && !st.og_found
@@ -176,9 +180,9 @@
     who.hidden = !g;
     if (!g) { roll($(`#count-${game}`), '', false); return; }
     const solo = groups[game].length < 2;
-    const store = game === 'rem' && mixed() ? ` · ${esc(storeLabel(g))}` : '';
+    const store = game === 'rem' && mixed() ? `, ${esc(storeLabel(g))}` : '';
     who.classList.toggle('solo', solo);
-    who.innerHTML = `${esc(g.name)} <span class="lvl">Level ${g.saves[0].level}${store}</span>${solo ? '' : CHEV}`;
+    who.innerHTML = `<b>${esc(g.name)}</b><span class="lvl">Level ${g.saves[0].level}${store}</span>${solo ? '' : CHEV}`;
     roll($(`#count-${game}`), plural(g.saves.length), animate);
   }
   function renderList(game, keepScroll) {
@@ -197,6 +201,13 @@
     L.scrollTop = keepScroll ? top : 0;
     setHead(game, false);
     placeHl(game, true);
+    fades(game);
+  }
+  // the list fades out where there is more to scroll to
+  function fades(game) {
+    const L = lists[game];
+    L.classList.toggle('more-up', L.scrollTop > 4);
+    L.classList.toggle('more-down', L.scrollHeight - L.clientHeight - L.scrollTop > 32);
   }
   async function swapList(game) {
     const rows = $('.rows', lists[game]);
@@ -231,8 +242,7 @@
       });
       placeHl(g, instant);
     }
-    go.classList.toggle('left', game === 'rem');
-    go.setAttribute('aria-label', `Convert this save to ${GAME[other(game)]}`);
+    if (!state.busy) goText(GO[game], !instant);
   }
 
   // ------------------------------------------------------------ loading the saves
@@ -273,8 +283,7 @@
       // the first load: the lists say so instead of staying on "Looking for saves"
       state.error = text;
       renderList('og'); renderList('rem');
-    }
-    if (!failed) say(text, true);            // once, not on every refresh while it keeps failing
+    } else if (!failed) say(text, true);            // once, not on every refresh while it keeps failing
     failed = true;
   }
   async function refresh() {
@@ -299,8 +308,8 @@
       const b = document.createElement('button');
       b.setAttribute('role', 'menuitem');
       if (g === state.group[game]) b.className = 'on';
-      const store = game === 'rem' && mixed() ? ` · ${esc(storeLabel(g))}` : '';
-      b.innerHTML = `<span>${esc(g.name)}</span><small>Level ${g.saves[0].level} · ${plural(g.saves.length)}${store}</small>`;
+      const store = game === 'rem' && mixed() ? `, ${esc(storeLabel(g))}` : '';
+      b.innerHTML = `<span>${esc(g.name)}</span><small>Level ${g.saves[0].level}, ${plural(g.saves.length)}${store}</small>`;
       b.addEventListener('click', () => { closeMenu(); pickGroup(game, g); });
       menu.appendChild(b);
     });
@@ -396,8 +405,30 @@
       { duration: reduce ? 1 : 240, easing: OUT, fill: 'forwards' }).finished;
   }
 
+  // where the gate is on screen: behind the knight, or the button when the painting is only a backdrop
+  function gatePoint() {
+    const a = $('#art').getBoundingClientRect();
+    if (innerWidth > 860) return [a.left + a.width / 2, a.top + a.height * .35];
+    const b = go.getBoundingClientRect();
+    return [b.left + b.width / 2, b.top + b.height / 2];
+  }
+
   async function convert(carried) {
     if (state.busy) return;
+    try { await carryOver(carried); }
+    catch (e) {
+      // something on the screen went wrong half way: never leave the button stuck, show the saves as they are
+      console.error(e);
+      $$('.carry').forEach(c => c.remove());
+      state.busy = false;
+      go.classList.remove('working');
+      Fire.idle();
+      renderList('og', true); renderList('rem', true);
+      goIdle();
+      refresh();
+    }
+  }
+  async function carryOver(carried) {
     if (!state.sel) { say('Pick a save to convert first.'); return; }
     const { game: from, save: s } = state.sel;
     const to = other(from), row = s.el;
@@ -410,7 +441,7 @@
     go.classList.add('working');
     hush();
     closeMenu();
-    Fire.set({ heat: 1, gate: 1 });
+    Fire.set({ heat: 1 });
     goText('Converting…');
 
     // the real work starts right away; the save waits inside the gate until it is done
@@ -418,8 +449,7 @@
     const job = call('convert', s.id, target).catch(() => ({ ok: false, error: "The converter didn't answer. Try again." }));
     const c = carried || makeCarry(row);
     if (!carried) await lift(c);
-    const gr = go.getBoundingClientRect();
-    await intoGate(c, gr.left + gr.width / 2, gr.top + gr.height / 2);
+    await intoGate(c, ...gatePoint());
     Fire.set({ heat: 1.25 });
     const [res] = await Promise.all([job, wait(240)]);
     Fire.set({ heat: 1 });
@@ -440,8 +470,8 @@
       } else {
         say((res && res.error) || "That save couldn't be converted.", true);
       }
-      goText('Convert');
       state.busy = false;
+      goIdle();
       if (res && res.ok) refresh();
       return;
     }
@@ -488,8 +518,8 @@
     if (res.note) say(`${ns.title} is ready. ${res.note}`, false, true);
     else say(`${ns.title} is ready. Load it in ${GAME[to]}.`);
     await wait(1500);
-    goText('Convert');
     state.busy = false;
+    goIdle();
   }
 
   // ------------------------------------------------------------ drag a save to the other side
@@ -520,9 +550,9 @@
     c._x = drag.ox + dx; c._y = drag.oy + dy; c._s = 1.03; c._rot = drag.tilt;
     c.style.boxShadow = SHADOW_UP;
     c.style.transform = tf(c._x, c._y, 1.03, drag.tilt);
-    const target = panels[other(drag.row._game)].getBoundingClientRect();
+    const target = lists[other(drag.row._game)].closest('.pane').getBoundingClientRect();
     drag.over = e.clientX > target.left && e.clientX < target.right && e.clientY > target.top && e.clientY < target.bottom;
-    panels[other(drag.row._game)].classList.toggle('drop', drag.over);
+    lists[other(drag.row._game)].classList.toggle('drop', drag.over);
   });
   async function endDrag(drop) {
     if (!drag) return;
@@ -530,8 +560,8 @@
     drag = null;
     document.body.style.cursor = '';
     if (!d.started) return;
-    panels.og.classList.remove('drop');
-    panels.rem.classList.remove('drop');
+    lists.og.classList.remove('drop');
+    lists.rem.classList.remove('drop');
     if (drop && d.over) {
       convert(d.c);
     } else {
@@ -556,14 +586,14 @@
   document.addEventListener('click', e => { if (!menu.contains(e.target)) closeMenu(); });
   go.addEventListener('click', () => convert());
   go.addEventListener('pointerenter', () => { if (!state.busy) Fire.set({ heat: .6 }); });
-  go.addEventListener('pointerleave', () => { if (!state.busy) Fire.set({ heat: .32 }); });
+  go.addEventListener('pointerleave', () => { if (!state.busy) Fire.idle(); });
   go.addEventListener('pointerdown', () => { if (!state.busy) Fire.set({ heat: .9 }); });
   $('#b-backups').addEventListener('click', () => {
     call('open_backups').then(r => { if (r && !r.ok) say(r.error, true); }).catch(() => {});
   });
   addEventListener('keydown', e => {
     if (e.key === 'Escape') { closeMenu(); hush(); return; }
-    if (state.busy || e.target.closest('.menu')) return;
+    if (state.busy || (e.target.closest && e.target.closest('.menu'))) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       // the list the keyboard is in (a focused row), else the one with the picked save
       const focused = e.target.closest && e.target.closest('.row');
@@ -580,26 +610,11 @@
       r.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
     }
   });
-  // the gate sign sits right behind the Convert button, its eye on the button
-  function placeGate() {
-    const gutter = $('#gutter'), narrow = innerWidth <= 860;
-    // gate.png is 520x560; the sign in it is 321 wide and 454 tall, its middle at 260,284.
-    // It gets clear room from both panels and from the top and bottom of the column.
-    const fit = Math.min((gutter.offsetWidth - 88) / 321, ((gutter.offsetHeight - 112) / 2 - 28) / 227);
-    const k = narrow ? .5 : Math.max(.45, Math.min(.8, fit));
-    // Everything is worked out from the button's own box (whole pixels), never from where it is on screen:
-    // a position read while the window is still sliding in, or before the label changes, would be off.
-    const bw = go.offsetWidth, bh = go.offsetHeight, w = Math.round(520 * k), h = Math.round(560 * k);
-    const left = Math.round(bw / 2 - w / 2), top = Math.round(bh / 2 - h * 284 / 560);
-    for (const el of [$('#gate'), $('#fire')]) {
-      Object.assign(el.style, { left: left + 'px', top: top + 'px', width: w + 'px', height: h + 'px' });
-    }
-    $('#gate').classList.add('on');
-    Fire.place({ narrow, w, h, bx: bw / 2 - left, by: bh / 2 - top, bw, bh });
+  addEventListener('resize', () => { placeHl('og', true); placeHl('rem', true); closeMenu(); });
+  for (const g of ['og', 'rem']) {
+    lists[g].addEventListener('scroll', () => fades(g), { passive: true });
+    new ResizeObserver(() => fades(g)).observe(lists[g]);
   }
-  addEventListener('resize', () => { placeHl('og', true); placeHl('rem', true); closeMenu(); placeGate(); });
-  new ResizeObserver(placeGate).observe($('#gutter'));
-  new ResizeObserver(placeGate).observe(go);
   // saving in a game and coming back to this window shows the new save
   addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
@@ -608,6 +623,5 @@
   renderList('og');
   renderList('rem');
   goText('Convert', false);
-  placeGate();
   refresh();
 })();

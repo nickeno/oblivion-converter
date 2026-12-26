@@ -125,8 +125,14 @@ Writing saves needs no compressor at all (stored Kraken blocks).
 - The same original save converted twice gets the next free "Save N" name. Each converted save is its own
   character in Remastered (fresh CharacterId).
 - A save converted to the original game is stamped with the current time, so it lists as the newest.
-- The gate sign and fire canvas are children of the Convert button's wrapper and are sized from the button's own
-  box. Do not go back to placing them from screen coordinates (they drifted during the load animation).
+- Since 0.2.0 the screen is the Remastered splash art with the two save lists on its dark sides. `app.css` places
+  everything from the painting's height (`--art`), so the gate always fits between the lists.
+- `packaging/make_art.py <splash.png>` (1920x1080) makes the four pictures: `art.webp` the painting, `knight.webp`
+  the knight alone (above a carried save, so it passes behind him), `fire.webp` the gate without him, `flames.webp`
+  where the fire is. `fire.js` moves only the painted flames: it needs `fire.webp`, with the knight still in the
+  picture the climbing flames dragged a ghost of his helmet along.
+- The fire canvas and the knight are cut from the same box of the painting and sit in frames of the same size
+  (`.frame`). Do not place them from screen coordinates (an older version drifted during the load animation).
 
 ## Faces and race (2026-11-20)
 

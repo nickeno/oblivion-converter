@@ -310,8 +310,9 @@ _meta_cache: dict = {}
 def _meta_by_container(meta_bytes: bytes) -> dict:
     """container/file name -> (slot key, props) from saves_meta."""
     key = (len(meta_bytes), hash(meta_bytes))
-    if key in _meta_cache:
-        return _meta_cache[key]
+    known = _meta_cache.get(key)        # one step: pictures are asked for on several threads at once
+    if known is not None:
+        return known
     meta = parse_gvas(meta_bytes)
     _mp, _rem, entries = xgp_write._meta_map(meta)
     out = {}
@@ -486,7 +487,7 @@ def to_og(entry_id: str, target_dir: Optional[str] = None) -> dict:
 def _to_og(entry_id: str, target_dir: Optional[str]) -> dict:
     out_dir = Path(target_dir) if target_dir else og_saves_dir()
     if not out_dir.is_dir():
-        raise UserError("Original Oblivion's save folder wasn't found. Start the original game once, or pick a folder.")
+        raise UserError("Original Oblivion's save folder wasn't found. Play the original game and save once first.")
     nums = []
     for f in out_dir.iterdir():
         m = re.match(r'save (\d+)\b', f.name, re.IGNORECASE)        # Windows names ignore case

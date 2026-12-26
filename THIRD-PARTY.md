@@ -7,7 +7,7 @@
 | ooz by powzix (Kraken, LZNA and Bitknit decoders), with a few added safety checks | `third_party/ooz/` | GPL-3.0-or-later (stated in the `kraken.cpp` header) |
 | GVAS (Unreal save) reader, ported from ORSE's `src/shared/gvas.ts` | `osc/gvas.py` | MIT, notice below |
 | Nunito font, by Vernon Adams and the Nunito project authors | `osc/ui/assets/nunito.woff2` | SIL Open Font License 1.1 |
-| Game logos and artwork (the two Oblivion logos, the stone wall, the gate sign and its fire) | `osc/ui/assets/`, `packaging/app.ico` | Property of Bethesda Softworks / ZeniMax Media. Not covered by this project's license. |
+| Game logos and artwork (the two Oblivion logos, the Remastered splash art and the pictures cut from it) | `osc/ui/assets/`, `packaging/` | Property of Bethesda Softworks / ZeniMax Media. Not covered by this project's license. |
 
 ## Shipped in the zip
 

@@ -236,7 +236,7 @@ def main():
         return _ask_for_webview2()
     import webview
     window = webview.create_window(TITLE, str(UI_DIR / 'index.html'), js_api=Api(), width=1280, height=820,
-                                   min_size=(940, 640), background_color='#15120f')
+                                   min_size=(940, 640), background_color='#0a0504')
     # a local server instead of file:// so the fire's pictures can be drawn by the graphics card
     if '--selftest' in sys.argv:
         return webview.start(_selftest, (window, sys.argv[sys.argv.index('--selftest') + 1]), http_server=True)
