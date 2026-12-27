@@ -216,6 +216,7 @@ def _webview_renderer() -> str:
         from webview.platforms import winforms
         return winforms.renderer
     except Exception:
+        _log('The window could not start:\n' + traceback.format_exc())
         return ''
 
 
@@ -229,11 +230,23 @@ def _ask_for_webview2():
         webbrowser.open(WEBVIEW2_LINK)
 
 
+def _could_not_start():
+    """WebView2 is there, but Windows wouldn't load the app's own files."""
+    import ctypes
+    text = ("Windows blocked some of the app's files, so it can't open.\n\n"
+            "Delete the unzipped folder. Right-click the .zip, choose Properties, tick Unblock and press OK. "
+            "Then unzip it again.")
+    ctypes.windll.user32.MessageBoxW(None, text, TITLE, 0x30)
+
+
 def main():
     if '--serve' in sys.argv:
         return serve(int(sys.argv[sys.argv.index('--serve') + 1]))
-    if not _has_webview2() or _webview_renderer() != 'edgechromium':
+    if not _has_webview2():
         return _ask_for_webview2()
+    renderer = _webview_renderer()
+    if renderer != 'edgechromium':      # '' = it failed to load, anything else = no new enough .NET or WebView2
+        return _ask_for_webview2() if renderer else _could_not_start()
     import webview
     window = webview.create_window(TITLE, str(UI_DIR / 'index.html'), js_api=Api(), width=1280, height=820,
                                    min_size=(940, 640), background_color='#0a0504')

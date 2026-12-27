@@ -71,6 +71,16 @@ with zipfile.ZipFile(library) as z:
     z.extractall(library.parent)
 library.unlink()
 
+# Windows marks files unzipped from a download as "from the internet", and .NET refuses to load marked files.
+# Without this the app says WebView2 is missing on PCs that have it.
+(app / (NAME + '.exe.config')).write_text("""<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <runtime>
+    <loadFromRemoteSources enabled="true"/>
+  </runtime>
+</configuration>
+""", encoding='utf-8')
+
 out = ROOT / 'dist' / (NAME + '.zip')
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for f in sorted(app.rglob('*')):
